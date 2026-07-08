@@ -1,0 +1,508 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String   @id @default(cuid())
+  name        String
+  email       String   @unique
+  phone       String   @unique
+  password    String?
+  avatar      String?
+  role        String   @default("customer")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  customerProfile  CustomerProfile?
+  staffProfile     StaffProfile?
+  orders           Order[]
+  subscriptions    Subscription[]
+  reviews          Review[]
+  complaints       Complaint[]
+  wallet           Wallet?
+  loyaltyPoints    LoyaltyPoints?
+  notifications    Notification[]
+  auditLogs        AuditLog[]
+  deliveryOrders   DeliveryAssignment[] @relation("DeliveryDriver")
+  callcenterActions CallCenterLog[]
+}
+
+model CustomerProfile {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weight          Float?
+  height          Float?
+  age             Int?
+  activityLevel   String?
+  dietaryGoal     String?
+  allergies       String   @default("[]")
+  dietarySystem   String?
+  targetCalories  Float?
+  targetProtein   Float?
+  healthScore     Float    @default(0)
+  nutritionScore  Float    @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model StaffProfile {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shift         String?
+  station       String?
+  rating        Float    @default(0)
+  hireDate      DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  nameAr      String
+  nameEn      String
+  icon        String?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  meals       Meal[]
+  ingredients Ingredient[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Meal {
+  id            String   @id @default(cuid())
+  nameAr        String
+  nameEn        String
+  descriptionAr String?
+  descriptionEn String?
+  image         String?
+  categoryId    String?
+  category      Category? @relation(fields: [categoryId], references: [id])
+  basePrice     Float
+  isActive      Boolean  @default(true)
+  prepTime      Int      @default(15)
+  avgRating     Float    @default(0)
+  calories      Float    @default(0)
+  protein       Float    @default(0)
+  carbs         Float    @default(0)
+  fats          Float    @default(0)
+  fiber         Float    @default(0)
+  ingredients   MealIngredient[]
+  mealOptions   MealOption[]
+  reviews       Review[]
+  dailyMenu     DailyMenuMeal[]
+  orderItems    OrderItem[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Ingredient {
+  id          String   @id @default(cuid())
+  nameAr      String
+  nameEn      String
+  categoryId  String?
+  category    Category?  @relation(fields: [categoryId], references: [id])
+  unit        String
+  costPerUnit Float
+  stockQty    Float    @default(0)
+  minStock    Float    @default(0)
+  supplierId  String?
+  meals       MealIngredient[]
+  purchaseOrders PurchaseOrderItem[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model MealIngredient {
+  id            String   @id @default(cuid())
+  mealId        String
+  meal          Meal     @relation(fields: [mealId], references: [id], onDelete: Cascade)
+  ingredientId  String
+  ingredient    Ingredient @relation(fields: [ingredientId], references: [id])
+  quantity      Float
+  unit          String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model MealOption {
+  id          String   @id @default(cuid())
+  mealId      String
+  meal        Meal     @relation(fields: [mealId], references: [id], onDelete: Cascade)
+  type        String
+  nameAr      String
+  nameEn      String
+  priceChange Float    @default(0)
+  calChange   Float    @default(0)
+  protChange  Float    @default(0)
+  carbChange  Float    @default(0)
+  fatChange   Float    @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Allergy {
+  id          String   @id @default(cuid())
+  nameAr      String
+  nameEn      String
+  icon        String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model DailyMenu {
+  id          String   @id @default(cuid())
+  date        String
+  isOpen      Boolean  @default(false)
+  status      String   @default("draft")
+  meals       DailyMenuMeal[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model DailyMenuMeal {
+  id            String   @id @default(cuid())
+  dailyMenuId   String
+  dailyMenu     DailyMenu @relation(fields: [dailyMenuId], references: [id], onDelete: Cascade)
+  mealId        String
+  meal          Meal     @relation(fields: [mealId], references: [id])
+  maxQty        Int      @default(50)
+  currentQty    Int      @default(0)
+  priceOverride Float?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model SubscriptionPlan {
+  id          String   @id @default(cuid())
+  nameAr      String
+  nameEn      String
+  type        String
+  price       Float
+  mealsPerDay Int
+  daysCount   Int
+  isActive    Boolean  @default(true)
+  subscriptions Subscription[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Subscription {
+  id                String   @id @default(cuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id])
+  planId            String
+  plan              SubscriptionPlan @relation(fields: [planId], references: [id])
+  status            String   @default("active")
+  proteinLevel      String   @default("150")
+  dietaryGoal       String?
+  startDate         DateTime
+  endDate           DateTime
+  totalMeals        Int
+  usedMeals         Int      @default(0)
+  remainingMeals    Int
+  discountPercent   Float    @default(10)
+  transactions      SubscriptionTransaction[]
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model SubscriptionTransaction {
+  id              String   @id @default(cuid())
+  subscriptionId  String
+  subscription    Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  orderId         String?
+  type            String
+  mealsCount      Int
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Order {
+  id              String   @id @default(cuid())
+  orderNumber     String   @unique
+  userId          String?
+  user            User?    @relation(fields: [userId], references: [id])
+  subscriptionId  String?
+  type            String   @default("regular")
+  status          String   @default("pending")
+  paymentMethod   String   @default("cash")
+  paymentStatus   String   @default("pending")
+  subtotal        Float
+  discount        Float    @default(0)
+  deliveryFee     Float    @default(0)
+  total           Float
+  address         String?
+  notes           String?
+  rating          Float?
+  tip             Float    @default(0)
+  preparedBy      String?
+  deliveredBy     String?
+  createdById     String?
+  items           OrderItem[]
+  transactions    Transaction[]
+  delivery        DeliveryAssignment?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model OrderItem {
+  id              String   @id @default(cuid())
+  orderId         String
+  order           Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  mealId          String
+  meal            Meal     @relation(fields: [mealId], references: [id])
+  mealName        String
+  price           Float
+  quantity        Int      @default(1)
+  calories        Float
+  protein         Float
+  carbs           Float
+  fats            Float
+  customizations  String   @default("{}")
+  specialNotes    String?
+  station         String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model DeliveryAssignment {
+  id            String   @id @default(cuid())
+  orderId       String   @unique
+  order         Order    @relation(fields: [orderId], references: [id])
+  driverId      String
+  driver        User     @relation("DeliveryDriver", fields: [driverId], references: [id])
+  status        String   @default("assigned")
+  proofImage    String?
+  proofSignature String?
+  proofOTP      String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Supplier {
+  id              String   @id @default(cuid())
+  name            String
+  phone           String?
+  email           String?
+  address         String?
+  purchaseOrders  PurchaseOrder[]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model PurchaseOrder {
+  id            String   @id @default(cuid())
+  supplierId    String?
+  supplier      Supplier?  @relation(fields: [supplierId], references: [id])
+  status        String   @default("draft")
+  totalCost     Float    @default(0)
+  items         PurchaseOrderItem[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model PurchaseOrderItem {
+  id              String   @id @default(cuid())
+  purchaseOrderId String
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  ingredientId    String
+  ingredient      Ingredient @relation(fields: [ingredientId], references: [id])
+  quantity        Float
+  unitCost        Float
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model InventoryLog {
+  id            String   @id @default(cuid())
+  ingredientId  String
+  quantity      Float
+  type          String
+  referenceId   String?
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Transaction {
+  id            String   @id @default(cuid())
+  orderId       String
+  order         Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  type          String
+  amount        Float
+  method        String
+  reference     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model CashShift {
+  id            String   @id @default(cuid())
+  cashierId     String
+  openedAt      DateTime
+  closedAt      DateTime?
+  openingBalance Float
+  closingBalance Float?
+  totalSales    Float    @default(0)
+  totalCash     Float    @default(0)
+  totalOnline   Float    @default(0)
+  totalRefunds  Float    @default(0)
+  status        String   @default("open")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Wallet {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  balance       Float    @default(0)
+  totalCashback Float    @default(0)
+  totalRefunds  Float    @default(0)
+  transactions  WalletTransaction[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model WalletTransaction {
+  id            String   @id @default(cuid())
+  walletId      String
+  wallet        Wallet   @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  type          String
+  amount        Float
+  balanceAfter  Float
+  reference     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model LoyaltyPoints {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  points        Int      @default(0)
+  totalEarned   Int      @default(0)
+  totalRedeemed Int      @default(0)
+  history       LoyaltyHistory[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model LoyaltyHistory {
+  id            String   @id @default(cuid())
+  loyaltyId     String
+  loyalty       LoyaltyPoints @relation(fields: [loyaltyId], references: [id], onDelete: Cascade)
+  type          String
+  points        Int
+  reference     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Coupon {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  type          String
+  value         Float
+  minOrder      Float    @default(0)
+  maxUses       Int?
+  usedCount     Int      @default(0)
+  validFrom     DateTime?
+  validTo       DateTime?
+  isActive      Boolean  @default(true)
+  appliesTo     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Review {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  mealId          String?
+  meal            Meal?    @relation(fields: [mealId], references: [id])
+  orderId         String?
+  rating          Int
+  deliveryRating  Int?
+  comment         String?
+  image           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Complaint {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id])
+  orderId       String?
+  subject       String
+  description   String
+  image         String?
+  status        String   @default("open")
+  priority      String   @default("medium")
+  response      String?
+  assignedTo    String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Notification {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title         String
+  body          String
+  type          String
+  channel       String
+  isRead        Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model AuditLog {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id])
+  action        String
+  entity        String
+  entityId      String?
+  details       String?
+  ipAddress     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model CallCenterLog {
+  id            String   @id @default(cuid())
+  agentId       String
+  agent         User     @relation(fields: [agentId], references: [id])
+  customerId    String?
+  action        String
+  referenceId   String?
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model GiftCard {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  value         Float
+  balance       Float
+  createdBy     String?
+  usedBy        String?
+  isActive      Boolean  @default(true)
+  expiresAt     DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
